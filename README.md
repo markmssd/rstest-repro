@@ -1,14 +1,38 @@
-# Rstest reproductions
+# One `rs.mock` of a barrel module slows down the build of every test file
 
-Each reproduction lives on its own branch:
+A test file that imports one export from a `"sideEffects": false` barrel normally gets only that
+module. When a single test file mocks the barrel with `rs.mock`, every test file that imports it
+gets the whole barrel: Rstest moves all re-exported modules into one shared chunk, and every entry
+loads it. The build time grows with the number of importing test files times the barrel size.
 
-- [`development-builds`](https://github.com/markmssd/rstest-repro/tree/development-builds): jsdom tests resolve the `development` export condition, unlike Jest
-- [`describe-function-name`](https://github.com/markmssd/rstest-repro/tree/describe-function-name): `describe(fn)` crashes the worker or hangs, unlike Jest
-- [`eager-matcher-message`](https://github.com/markmssd/rstest-repro/tree/eager-matcher-message): passing `toHaveBeenCalledWith` and `toContain` inspect their arguments, unlike Jest
-- [`top-level-await-dependency`](https://github.com/markmssd/rstest-repro/tree/top-level-await-dependency): `rs.requireActual` and mock factories lose the exports of a dependency with top-level await
-- [`mock-with-require`](https://github.com/markmssd/rstest-repro/tree/mock-with-require): `rs.mock` + `require()` crashes with a missing webpack runtime helper
-- [`restore-mocks`](https://github.com/markmssd/rstest-repro/tree/restore-mocks): `restoreMocks` wipes `mockReturnValue`, unlike Jest 30 and Vitest 4+
-- [`spy-on-mocked-module`](https://github.com/markmssd/rstest-repro/tree/spy-on-mocked-module): `rs.spyOn` throws on exports of a factory-mocked module since 0.12.3
-- [`after-each-order`](https://github.com/markmssd/rstest-repro/tree/after-each-order): `afterEach` hooks run last-declared first, unlike Jest, with no option like Vitest's `sequence.hooks`
-- [`mock-module-side-effects`](https://github.com/markmssd/rstest-repro/tree/mock-module-side-effects): a module that only calls `rs.mock` is dropped under `"sideEffects": false`
-- [`fn-reads-return-value`](https://github.com/markmssd/rstest-repro/tree/fn-reads-return-value): `rs.fn()` reads `Symbol.toStringTag` on its return value, unlike Jest and Vitest, which breaks proxy-tracked results like `useQuery`
+`generate.js` writes a local `icons` package (3000 modules, `"sideEffects": false`) and 1000 test
+files that each import `Icon1` from it. Only `tests/spec-0.test.js` changes between modes.
+
+```sh
+npm install
+node generate.js none && npm test   # build: 0.2 s
+node generate.js mock && npm test   # build: 5.0 s, from one rs.mock in spec-0
+```
+
+`node generate.js <mode> [specs] [icons] [mocking specs]` changes the sizes. Build times from the
+summary (`durationMs.build`), Rstest 1.0.0, Node 26.13.0:
+
+| Mode in `spec-0` | Test files | Barrel modules | Build |
+| --- | --- | --- | --- |
+| `none` | 1000 | 3000 | 215 ms |
+| `rs.requireActual('icons')` (`actual`) | 1000 | 3000 | 341 ms |
+| `rs.mock('icons', factory)` (`mock`) | 1000 | 3000 | 5027 ms |
+| `rs.mock` + `...rs.requireActual('icons')` (`mock-actual`) | 1000 | 3000 | 5127 ms |
+| `none` | 500 | 3000 | 141 ms |
+| `mock` | 500 | 3000 | 1328 ms |
+| `none` | 1000 | 300 | 224 ms |
+| `mock` | 1000 | 300 | 628 ms |
+
+With `DEBUG=rstest` (100 test files), `tests_spec-5~test~js.mjs` does not mock anything:
+
+- `none`: it contains `icon-1.js` only, and no barrel chunk is emitted.
+- `mock`: it loads `packages_icons_index_js.mjs` (1.36 MB, all 3000 icons).
+
+In a real project with 6244 test files, 22 files mock `@phosphor-icons/react` (3024 modules) this
+way. Those mocks add about 6.7 s to the build of the whole suite, but only 0.14 s when the 22 files
+run alone.
