@@ -1,13 +1,20 @@
-# Rstest reproductions
+# `rs.fn()` reads properties of the value it returns
 
-Each reproduction lives on its own branch:
+To fill `mock.settledResults`, Rstest checks whether each return value is a promise with
+`Object.prototype.toString.call(value)`, which reads `value[Symbol.toStringTag]`. Jest and Vitest
+read nothing.
 
-- [`development-builds`](https://github.com/markmssd/rstest-repro/tree/development-builds): jsdom tests resolve the `development` export condition, unlike Jest
-- [`describe-function-name`](https://github.com/markmssd/rstest-repro/tree/describe-function-name): `describe(fn)` crashes the worker or hangs, unlike Jest
-- [`eager-matcher-message`](https://github.com/markmssd/rstest-repro/tree/eager-matcher-message): passing `toHaveBeenCalledWith` and `toContain` inspect their arguments, unlike Jest
-- [`top-level-await-dependency`](https://github.com/markmssd/rstest-repro/tree/top-level-await-dependency): `rs.requireActual` and mock factories lose the exports of a dependency with top-level await
-- [`mock-with-require`](https://github.com/markmssd/rstest-repro/tree/mock-with-require): `rs.mock` + `require()` crashes with a missing webpack runtime helper
-- [`restore-mocks`](https://github.com/markmssd/rstest-repro/tree/restore-mocks): `restoreMocks` wipes `mockReturnValue`, unlike Jest 30 and Vitest 4+
-- [`spy-on-mocked-module`](https://github.com/markmssd/rstest-repro/tree/spy-on-mocked-module): `rs.spyOn` throws on exports of a factory-mocked module since 0.12.3
-- [`after-each-order`](https://github.com/markmssd/rstest-repro/tree/after-each-order): `afterEach` hooks run last-declared first, unlike Jest, with no option like Vitest's `sequence.hooks`
-- [`mock-module-side-effects`](https://github.com/markmssd/rstest-repro/tree/mock-module-side-effects): a module that only calls `rs.mock` is dropped under `"sideEffects": false`
+That read is visible to a `Proxy`. TanStack Query's `useQuery` returns a proxy that tracks which
+properties a component reads, and only notifies the component when a tracked property changes. So
+with `useQuery: rs.fn(actual.useQuery)`, the only tracked property is `Symbol.toStringTag`, and the
+component never renders the query's later results.
+
+```sh
+npm install
+npm test            # Rstest 1.0.0: test 1 fails, reads [Symbol(Symbol.toStringTag)]
+npm run test:jest   # Jest 30: test 1 passes, test 2 skipped (no mock.settledResults)
+npm run test:vitest # Vitest 5: all pass
+```
+
+`util.types.isPromise(value)` detects promises from other realms, like `toString` does, without
+reading any property.
