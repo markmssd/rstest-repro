@@ -12,3 +12,4 @@ Each reproduction lives on its own branch:
 - [`after-each-order`](https://github.com/markmssd/rstest-repro/tree/after-each-order): `afterEach` hooks run last-declared first, unlike Jest, with no option like Vitest's `sequence.hooks`
 - [`mock-module-side-effects`](https://github.com/markmssd/rstest-repro/tree/mock-module-side-effects): a module that only calls `rs.mock` is dropped under `"sideEffects": false`
 - [`fn-reads-return-value`](https://github.com/markmssd/rstest-repro/tree/fn-reads-return-value): `rs.fn()` reads `Symbol.toStringTag` on its return value, unlike Jest and Vitest, which breaks proxy-tracked results like `useQuery`
+- [`mock-build-cost`](https://github.com/markmssd/rstest-repro/tree/mock-build-cost): one `rs.mock` of a `"sideEffects": false` barrel makes every test file that imports it load the whole barrel, which slows down the build
