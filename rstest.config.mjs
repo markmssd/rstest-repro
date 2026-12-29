@@ -1,5 +1,7 @@
 import { defineConfig } from '@rstest/core';
 
+const conditions = (moduleCondition) => ['browser', moduleCondition, 'module', 'webpack', 'node'];
+
 export default defineConfig({
   include: ['tests/**/*.test.tsx'],
   globals: true,
@@ -13,5 +15,14 @@ export default defineConfig({
         transform: { react: { runtime: 'automatic' } },
       },
     },
+    rspack: (config, { mergeConfig }) =>
+      mergeConfig(config, {
+        resolve: {
+          byDependency: {
+            esm: { conditionNames: conditions('import') },
+            commonjs: { conditionNames: conditions('require') },
+          },
+        },
+      }),
   },
 });

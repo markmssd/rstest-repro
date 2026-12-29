@@ -11,7 +11,7 @@ npm run test:jest
 npm run test:rstest
 ```
 
-The `Benchmark` workflow runs each runner 3 times in parallel jobs; the job summary has the times.
+The `Benchmark` workflow runs each runner with 1 and 20 tests per file, twice, in parallel jobs; the job summary has the times.
 
 Wall time on an M4 Max, Node 26.13.0, 800 files, 10 tests each:
 
