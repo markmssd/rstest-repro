@@ -1,0 +1,37 @@
+name: Benchmark
+
+on:
+  push:
+    branches: [jsdom-benchmark]
+  workflow_dispatch:
+    inputs:
+      specs:
+        description: Number of test files
+        default: '800'
+      tests:
+        description: Tests in each file
+        default: '10'
+
+jobs:
+  test:
+    name: ${{ matrix.runner }} (${{ matrix.run }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [jest, rstest]
+        run: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.13.0
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: node generate.js ${{ inputs.specs || 800 }} ${{ inputs.tests || 10 }}
+      - run: nproc && free -g
+      - name: Run tests
+        run: |
+          start=$(date +%s)
+          npm run -s test:${{ matrix.runner }}
+          echo "### ${{ matrix.runner }} (${{ matrix.run }}): $(( $(date +%s) - start )) s" >> "$GITHUB_STEP_SUMMARY"
