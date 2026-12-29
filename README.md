@@ -18,4 +18,4 @@ Wall time on an M4 Max, Node 26.13.0, 800 files, 10 tests each:
 | Runner | Wall | User CPU | System CPU |
 | --- | --- | --- | --- |
 | Jest 30.5.2 | 103 s | 1116 s | 68 s |
-| Rstest 1.0.0 | 97 s | 1180 s | 26 s |
+| Rstest 1.0.0 | 100 s | 1242 s | 28 s |
