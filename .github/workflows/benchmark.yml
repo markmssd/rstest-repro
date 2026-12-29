@@ -35,3 +35,27 @@ jobs:
           { time npm run -s test:${{ matrix.runner }} > test.log 2>&1; } 2> time.txt || { cat test.log; exit 1; }
           tail -15 test.log
           echo "${{ matrix.runner }}, ${{ matrix.tests }} tests per file (${{ matrix.run }}): $(cat time.txt)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  fs-calls:
+    name: ${{ matrix.runner }}, file-system calls
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [jest, rstest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.13.0
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: node generate.js ${{ inputs.specs || 400 }} 1
+      - name: Run tests
+        shell: bash
+        run: |
+          mkdir -p fs-stats
+          TIMEFORMAT='real %R s, user %U s, sys %S s'
+          { time FS_COUNT_DIR=$PWD/fs-stats NODE_OPTIONS="--require $PWD/scripts/fs-count.cjs" npm run -s test:${{ matrix.runner }} > test.log 2>&1; } 2> time.txt || { cat test.log; exit 1; }
+          cat time.txt
+          node scripts/fs-sum.cjs fs-stats | tee -a "$GITHUB_STEP_SUMMARY"
